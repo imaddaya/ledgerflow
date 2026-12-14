@@ -102,6 +102,38 @@ On Linux/macOS, use `npm ci` and `npm start`. Open **http://127.0.0.1:4200/** in
 
 **These credentials are only for the local demo.** Do not use them for a public deployment.
 
+## Try it step by step
+
+The screenshots are captured from the running Angular application and Spring Boot backend using the seeded demonstration accounts and synthetic balances.
+
+![Payment request and posting screen tour](docs/screenshots/walkthrough.gif)
+
+### 1. Sign in as an operator
+
+Choose **Operator**, then **Enter workspace**. The overview combines merchant balances, recent transfers and ledger health.
+
+![Merchant operations overview](docs/screenshots/02-overview.png)
+
+### 2. Create a payment request
+
+Click **New transfer**, choose two different merchants, enter an amount and description, then click **Create request**. The transfer appears as **Pending**.
+
+![Preparing a transfer request](docs/screenshots/03-transfer.png)
+
+![The pending request in the transfer table](docs/screenshots/04-request.png)
+
+### 3. Approve and inspect the journal
+
+Sign out and choose **Approver**. Open the pending transfer and click **Approve & post**. Open **Journal** to inspect its balanced debit and credit lines.
+
+![Journal after posting the example request](docs/screenshots/05-journal.png)
+
+### 4. Reconcile a statement
+
+Open **Reconciliation**, download the sample CSV and import it. Review matched rows and exceptions, then use the audit log to follow business actions.
+
+[Complete demo walkthrough](docs/DEMO_WALKTHROUGH.md)
+
 ## Running tests
 
 **Backend** (from the `backend` directory):

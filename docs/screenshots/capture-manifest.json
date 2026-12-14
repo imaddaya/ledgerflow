@@ -1,0 +1,26 @@
+{
+  "capturedFrom": "eb19683c5d3024cb1a4b8e8dbd67a0c2e92d0173",
+  "data": "Synthetic demonstration data",
+  "screens": [
+    {
+      "file": "01-sign-in.png",
+      "description": "Choose a seeded local demonstration role."
+    },
+    {
+      "file": "02-overview.png",
+      "description": "Seeded merchant balances and payment dashboard."
+    },
+    {
+      "file": "03-transfer.png",
+      "description": "Prepare a payment request using synthetic merchants."
+    },
+    {
+      "file": "04-request.png",
+      "description": "The new request appears in the transfer table."
+    },
+    {
+      "file": "05-journal.png",
+      "description": "Balanced journal entries after the approver posts the request."
+    }
+  ]
+}
