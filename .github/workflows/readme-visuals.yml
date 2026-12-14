@@ -1,0 +1,60 @@
+name: README visuals
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/readme-visuals.yml
+      - scripts/readme-visuals.mjs
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      VITE_TMDB_ACCESS_TOKEN: documentation-fixture
+      NEXT_PUBLIC_BACKEND_URL: http://127.0.0.1:8000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Start local H2 backend
+        run: |
+          chmod +x backend/mvnw
+          (cd backend && ./mvnw spring-boot:run > /tmp/readme-backend.log 2>&1) &
+          for attempt in {1..120}; do
+            curl -fsS http://localhost:8080/api/auth/me > /dev/null && break
+            if curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/auth/me | grep -q '401'; then break; fi
+            sleep 2
+          done
+      - name: Install application dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Install capture tools
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Start application
+        working-directory: frontend
+        run: |
+          npm start -- --host 127.0.0.1 > /tmp/readme-frontend.log 2>&1 &
+          for attempt in {1..120}; do
+            if curl -fsS http://127.0.0.1:4200 > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/readme-frontend.log
+          exit 1
+      - name: Capture walkthrough
+        run: node scripts/readme-visuals.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: readme-visuals
+          path: docs/screenshots/
+          if-no-files-found: error
