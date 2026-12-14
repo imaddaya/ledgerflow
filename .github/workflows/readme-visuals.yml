@@ -54,6 +54,7 @@ jobs:
       - name: Capture walkthrough
         run: node scripts/readme-visuals.mjs
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: readme-visuals
           path: docs/screenshots/

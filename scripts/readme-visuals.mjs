@@ -29,13 +29,13 @@ try {
   await shot('03-transfer', 'Prepare a payment request using synthetic merchants.');
   await page.getByRole('button', { name: /Create request/ }).click();
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
-  await page.getByRole('button', { name: /Transfers$/ }).click();
+  await page.getByRole('button', { name: /^Transfers/ }).click();
   await page.getByText('Invoice LF-DEMO-01').waitFor();
   await shot('04-request', 'The new request appears in the transfer table.');
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.getByRole('button', { name: 'Approver', exact: true }).click();
   await page.getByRole('button', { name: /Enter workspace/ }).click();
-  await page.getByRole('button', { name: /Transfers$/ }).click();
+  await page.getByRole('button', { name: /^Transfers/ }).click();
   await page.getByText('Invoice LF-DEMO-01').waitFor();
   await page.getByText('Invoice LF-DEMO-01').locator('xpath=ancestor::tr').getByRole('button', { name: /^View/ }).click();
   await page.getByRole('button', { name: /Approve & post/ }).click();
