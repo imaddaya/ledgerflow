@@ -3,9 +3,9 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { Account, Audit, Dashboard, Journal, Page, Statement, StatementDetail, Transfer, TransferDetail, User, transferError } from './models';
+import { Recurring, Account, Audit, Dashboard, Journal, Page, Statement, StatementDetail, Transfer, TransferDetail, User, transferError } from './models';
 
-type Section = 'Overview' | 'Transfers' | 'Accounts' | 'Journal' | 'Reconciliation' | 'Audit log';
+type Section = 'Recurring' | 'Overview' | 'Transfers' | 'Accounts' | 'Journal' | 'Reconciliation' | 'Audit log';
 @Component({ selector: 'app-root', standalone: true, imports: [CommonModule, FormsModule], templateUrl: './app.html' })
 export class App {
   private http = inject(HttpClient);
@@ -16,16 +16,19 @@ export class App {
   statements = signal<Page<Statement> | null>(null); audits = signal<Page<Audit> | null>(null);
   detail = signal<TransferDetail | null>(null); statement = signal<StatementDetail | null>(null);
   modal = signal<'transfer' | 'account' | null>(null); decision = signal<'reject' | 'refund' | null>(null);
-  readonly sections: Section[] = ['Overview', 'Transfers', 'Accounts', 'Journal', 'Reconciliation', 'Audit log'];
-  readonly symbols: Record<Section,string> = {Overview:'◫',Transfers:'⇄',Accounts:'▤',Journal:'≡',Reconciliation:'✓','Audit log':'◷'};
+  readonly sections: Section[] = ['Overview', 'Recurring', 'Transfers', 'Accounts', 'Journal', 'Reconciliation', 'Audit log'];
+  readonly symbols: Record<Section,string> = {Recurring:'↻',Overview:'◫',Transfers:'⇄',Accounts:'▤',Journal:'≡',Reconciliation:'✓','Audit log':'◷'};
   email = 'operator@ledgerflow.demo'; password = 'DemoPass123!'; status = ''; search = ''; page = 0;
   from = ''; to = ''; amount = ''; description = ''; requestKey = ''; code = ''; accountName = ''; reason = '';
+  recurring = signal<Recurring[]>([]);
+  recurringFrom=''; recurringTo=''; recurringAmount=''; recurringDescription=''; recurringDays=7;
+  recurringFirst=new Date(Date.now()+86400000).toISOString().slice(0,16);
   constructor() { void this.initialize(); }
   get isAdmin() { return this.user()?.role === 'ADMIN'; }
   get canWrite() { return this.user()?.role !== 'VIEWER'; }
   get availableSections() { return this.sections.filter(s => s !== 'Audit log' || this.isAdmin); }
-  get titleText() { return ({Overview:'Your operations, in balance.',Transfers:'Move money with confidence.',Accounts:'Every merchant, accounted for.',Journal:'The record behind every movement.',Reconciliation:'Close the gap.', 'Audit log':'A clear trail of decisions.'})[this.section()]; }
-  get subtitle() { return ({Overview:'A live view of merchant balances, approvals and payment activity.',Transfers:'Create, review and trace payments from request to ledger.',Accounts:'Synthetic USD balances backed by a double-entry journal.',Journal:'Immutable postings. Equal debits and credits. Complete traceability.',Reconciliation:'Compare statement records with your internal payments.', 'Audit log':'Review who changed what, and when.'})[this.section()]; }
+  get titleText() { return ({Recurring:'Plan the next movement.',Overview:'Your operations, in balance.',Transfers:'Move money with confidence.',Accounts:'Every merchant, accounted for.',Journal:'The record behind every movement.',Reconciliation:'Close the gap.', 'Audit log':'A clear trail of decisions.'})[this.section()]; }
+  get subtitle() { return ({Recurring:'Simulated schedules create requests. A different admin approves every occurrence.',Overview:'A live view of merchant balances, approvals and payment activity.',Transfers:'Create, review and trace payments from request to ledger.',Accounts:'Synthetic USD balances backed by a double-entry journal.',Journal:'Immutable postings. Equal debits and credits. Complete traceability.',Reconciliation:'Compare statement records with your internal payments.', 'Audit log':'Review who changed what, and when.'})[this.section()]; }
   private get<T>(url: string) { return firstValueFrom(this.http.get<T>('/api' + url)); }
   private post<T>(url: string, body: unknown) { return firstValueFrom(this.http.post<T>('/api' + url, body)); }
   private fail(e: unknown) {
@@ -46,6 +49,7 @@ export class App {
     try {
       const accounts = await this.get<Account[]>('/accounts'); this.accounts.set(accounts);
       switch(this.section()) {
+        case 'Recurring': this.recurring.set(await this.get<Recurring[]>('/recurring')); break;
         case 'Overview': this.data.set(await this.get<Dashboard>('/dashboard')); break;
         case 'Transfers': this.transfers.set(await this.get<Page<Transfer>>('/transfers?page='+this.page+'&q='+encodeURIComponent(this.search)+(this.status?'&status='+this.status:''))); break;
         case 'Journal': this.journal.set(await this.get<Page<Journal>>('/journal?page='+this.page)); break;
@@ -53,6 +57,20 @@ export class App {
         case 'Audit log': this.audits.set(await this.get<Page<Audit>>('/audit?page='+this.page)); break;
       }
     } catch(e) { this.fail(e); } finally { this.loading.set(false); }
+  }
+  async saveRecurring() {
+    const error=transferError(this.recurringFrom,this.recurringTo,this.recurringAmount,this.recurringDescription);
+    if(error){this.error.set(error);return;}
+    this.busy.set(true);this.error.set('');
+    try {await this.post('/recurring',{fromAccountId:this.recurringFrom,toAccountId:this.recurringTo,
+      amount:this.recurringAmount,description:this.recurringDescription,intervalDays:this.recurringDays,firstRunAt:new Date(this.recurringFirst).toISOString()});
+      this.notice.set('Simulated schedule created. Every occurrence needs separate approval.');await this.load();}
+    catch(e){this.fail(e);}finally{this.busy.set(false);}
+  }
+  async controlRecurring(id:string,action:string) {
+    this.busy.set(true);this.error.set('');
+    try{await this.post('/recurring/'+id+'/'+action,{});this.notice.set('Schedule updated. Existing pending requests keep their approval policy.');await this.load();}
+    catch(e){this.fail(e);}finally{this.busy.set(false);}
   }
   async filter() { this.page=0; await this.load(); }
   async paginate(delta: number) { this.page+=delta; await this.load(); }

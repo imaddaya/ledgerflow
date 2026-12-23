@@ -173,3 +173,18 @@ ledgerflow/
 ## Project scope
 
 LedgerFlow is an **educational fintech simulation** built around a local demo dataset. It demonstrates backend API development, payment workflows, transaction handling, access control, and full-stack integration. It is not a production banking or payment-processing system.
+
+
+## Recurring simulated transfers
+
+Open **Recurring** to schedule a synthetic transfer every 1–365 days with a first execution time. The API checks due schedules every 30 seconds while running. Each occurrence creates a **Pending** transfer; a different admin must approve that occurrence through Transfers before a balanced ledger posting happens. This is the fixed approval policy for every schedule. No bank, card or external payment service is connected.
+
+Only the schedule maker or an admin can pause, resume or cancel it. Paused occurrences are skipped; Resume schedules the next run one complete interval from resumption. Cancel is permanent. Existing generated pending transfers remain available for approval/rejection. Active schedules catch up missed occurrences in order, one occurrence per schedule per tick, up to 25 schedules per tick.
+
+A row lock serializes execution and the existing maker/request-key uniqueness identifies each scheduled occurrence. Creating the transfer, advancing the schedule and writing its audit event commit in one transaction. Concurrent scheduler instances/retries cannot create the same occurrence twice. Approval, balances and refund rules reuse the existing ledger service.
+
+![An actual synthetic recurring schedule](docs/screenshots/recurring/active-schedule.png)
+
+[Watch generated-request and schedule controls](docs/screenshots/recurring/schedule-controls.webm)
+
+Flyway migration V2 adds schedules without modifying existing ledger records. API endpoints are `GET/POST /api/recurring` and `POST /api/recurring/{id}/pause`, `/resume`, `/cancel`; existing authentication/CSRF and operator/admin roles apply. See [verification](docs/VERIFICATION-UPGRADES.md).

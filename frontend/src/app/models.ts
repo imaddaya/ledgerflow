@@ -17,3 +17,5 @@ export function transferError(from: string, to: string, amount: string, descript
   if (!description.trim() || description.length > 140) return 'Add a description of up to 140 characters.';
   return null;
 }
+
+export interface Recurring { id:string;fromAccount:string;toAccount:string;amountMinor:number;description:string;intervalDays:number;nextRunAt:string;status:string;createdBy:string;approvalPolicy:string;lastTransferId:string|null; }

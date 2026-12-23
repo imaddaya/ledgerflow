@@ -8,6 +8,7 @@ spring:
       ddl-auto: validate
 app:
   demo-seed: true
+  recurring-enabled: false
 logging:
   level:
     root: WARN

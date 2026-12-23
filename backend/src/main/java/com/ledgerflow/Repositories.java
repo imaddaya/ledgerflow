@@ -56,3 +56,11 @@ interface StatementRowRepository extends JpaRepository<StatementRow, UUID> {
     List<StatementRow> findByStatementImportIdOrderByRowNumber(UUID importId);
     long countByStatusNot(ReconciliationStatus status);
 }
+
+interface RecurringRepository extends JpaRepository<RecurringTransfer,UUID> {
+    List<RecurringTransfer> findAllByOrderByCreatedAtDesc();
+    @Lock(LockModeType.PESSIMISTIC_WRITE) @Query("select r from RecurringTransfer r where r.id=:id")
+    Optional<RecurringTransfer> lockById(@Param("id") UUID id);
+    @Query("select r.id from RecurringTransfer r where r.status='ACTIVE' and r.nextRunAt<=:now order by r.nextRunAt")
+    List<UUID> due(@Param("now") java.time.Instant now,Pageable page);
+}

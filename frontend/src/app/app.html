@@ -47,6 +47,26 @@
       @if(section()==='Audit log'){
         <section class="panel"><div class="panel-heading"><div><h2>Activity trail</h2><p>Business actions recorded alongside their database changes.</p></div><span class="soft-badge">Admin access</span></div><div class="table-wrap"><table><thead><tr><th>Action</th><th>Actor</th><th>Details</th><th>Timestamp</th></tr></thead><tbody>@for(a of audits()?.content;track a.id){<tr><td><span class="audit-action">{{label(a.action)}}</span></td><td>{{a.actorEmail}}</td><td>{{a.detail}}<small class="reference">{{a.entityId}}</small></td><td>{{date(a.createdAt)}}</td></tr>}@empty{<tr><td colspan="4" class="empty">No activity recorded.</td></tr>}</tbody></table></div><div class="pagination"><span>{{audits()?.totalElements??0}} events · Page {{page+1}}</span><div><button (click)="paginate(-1)" [disabled]="page===0||loading()">← Previous</button><button (click)="paginate(1)" [disabled]="page+1>=(audits()?.totalPages??0)||loading()">Next →</button></div></div></section>
       }
+      @if(section()==='Recurring'){
+        <section class="panel"><div class="panel-heading"><div><h2>Recurring simulated transfers</h2><p>The scheduler checks every 30 seconds while the API is running. No real funds move. Each occurrence creates a pending request that a different admin must approve.</p></div></div>
+        @if(canWrite){<form class="recurring-form" (ngSubmit)="saveRecurring()">
+          <label>From account<select name="recurringFrom" [(ngModel)]="recurringFrom" required><option value="">Choose merchant</option>@for(a of accounts();track a.id){<option [value]="a.id">{{a.name}}</option>}</select></label>
+          <label>To account<select name="recurringTo" [(ngModel)]="recurringTo" required><option value="">Choose merchant</option>@for(a of accounts();track a.id){<option [value]="a.id">{{a.name}}</option>}</select></label>
+          <label>Amount USD<input name="recurringAmount" [(ngModel)]="recurringAmount" required inputmode="decimal"></label>
+          <label>Description<input name="recurringDescription" [(ngModel)]="recurringDescription" required maxlength="140"></label>
+          <label>Every (days)<input type="number" name="recurringDays" [(ngModel)]="recurringDays" min="1" max="365" required></label>
+          <label>First run (your local time)<input type="datetime-local" name="recurringFirst" [(ngModel)]="recurringFirst" required></label>
+          <button class="btn primary" [disabled]="busy()">Create simulated schedule</button>
+        </form>}
+        <div class="table-wrap"><table><thead><tr><th>Route / purpose</th><th>Amount</th><th>Schedule</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+          @for(r of recurring();track r.id){<tr><td><strong>{{r.fromAccount}} → {{r.toAccount}}</strong><small>{{r.description}}</small><small>{{r.approvalPolicy}}</small></td><td>{{money(r.amountMinor)}}</td><td>Every {{r.intervalDays}} days<small>Next: {{date(r.nextRunAt)}}</small></td><td>{{label(r.status)}}</td><td>
+            @if(canWrite && (r.createdBy===user()?.email || isAdmin) && r.status!=='CANCELLED'){
+              <button class="btn secondary" (click)="controlRecurring(r.id,r.status==='ACTIVE'?'pause':'resume')" [disabled]="busy()">{{r.status==='ACTIVE'?'Pause':'Resume'}}</button>
+              <button class="btn danger-outline" (click)="controlRecurring(r.id,'cancel')" [disabled]="busy()">Cancel schedule</button>
+            }
+          </td></tr>}@empty{<tr><td colspan="5" class="empty">No recurring schedules yet.</td></tr>}
+        </tbody></table></div><p class="field-hint">Pause skips future execution. Resume schedules a fresh interval. Cancel is permanent. Existing pending transfers remain in Transfers for approval or rejection. Missed active occurrences are generated in order, at most 25 per scheduler tick.</p></section>
+      }
       <footer class="page-footer"><span>LedgerFlow <span class="footer-separator">/</span> Every movement, accounted for.</span><span>Portfolio sandbox · USD only</span></footer>
     </main>
   </div></div>
