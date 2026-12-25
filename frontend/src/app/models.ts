@@ -10,6 +10,9 @@ export interface Statement { id: string; fileName: string; uploadedBy: string; c
 export interface StatementDetail { summary: Statement; rows: {rowNumber: number; reference: string; amountMinor: number; currency: string; status: string; note: string}[]; }
 export interface Audit { id: string; actorEmail: string; action: string; entityId: string; detail: string; createdAt: string; }
 export function validAmount(value: string): boolean { return /^\d{1,7}(\.\d{1,2})?$/.test(value) && Number(value) > 0 && Number(value) <= 1_000_000; }
+export function localDateTime(value: Date): string {
+  return new Date(value.getTime() - value.getTimezoneOffset() * 60_000).toISOString().slice(0,16);
+}
 export function transferError(from: string, to: string, amount: string, description: string): string | null {
   if (!from || !to) return 'Choose a sending and receiving account.';
   if (from === to) return 'Choose two different accounts.';

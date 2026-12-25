@@ -1,5 +1,7 @@
 # Verification record
 
+For the 25 December 2026 recurring-transfer release and Spring Boot 4 upgrade, use the [current verification record](VERIFICATION-UPGRADES.md). The results below describe earlier versions and remain historical.
+
 Updated 26 October 2026. The [published baseline CI run](https://github.com/imaddaya/ledgerflow/actions/runs/40189397797) passed at commit `459c210a7ade4413f7c4f27a9e9ce37d8c5b6de6`: 13 backend tests, one PostgreSQL Testcontainers test, three frontend tests and an Angular production build. Fresh runs are listed in [Actions](https://github.com/imaddaya/ledgerflow/actions/workflows/ci.yml).
 
 ## Cleanup validation

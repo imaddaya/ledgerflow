@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { Recurring, Account, Audit, Dashboard, Journal, Page, Statement, StatementDetail, Transfer, TransferDetail, User, transferError } from './models';
+import { Recurring, Account, Audit, Dashboard, Journal, Page, Statement, StatementDetail, Transfer, TransferDetail, User, transferError, localDateTime } from './models';
 
 type Section = 'Recurring' | 'Overview' | 'Transfers' | 'Accounts' | 'Journal' | 'Reconciliation' | 'Audit log';
 @Component({ selector: 'app-root', standalone: true, imports: [CommonModule, FormsModule], templateUrl: './app.html' })
@@ -21,8 +21,10 @@ export class App {
   email = 'operator@ledgerflow.demo'; password = 'DemoPass123!'; status = ''; search = ''; page = 0;
   from = ''; to = ''; amount = ''; description = ''; requestKey = ''; code = ''; accountName = ''; reason = '';
   recurring = signal<Recurring[]>([]);
+  recurringRequestKey=crypto.randomUUID();
+  private recurringRequestBody='';
   recurringFrom=''; recurringTo=''; recurringAmount=''; recurringDescription=''; recurringDays=7;
-  recurringFirst=new Date(Date.now()+86400000).toISOString().slice(0,16);
+  recurringFirst=localDateTime(new Date(Date.now()+86400000));
   constructor() { void this.initialize(); }
   get isAdmin() { return this.user()?.role === 'ADMIN'; }
   get canWrite() { return this.user()?.role !== 'VIEWER'; }
@@ -32,7 +34,7 @@ export class App {
   private get<T>(url: string) { return firstValueFrom(this.http.get<T>('/api' + url)); }
   private post<T>(url: string, body: unknown) { return firstValueFrom(this.http.post<T>('/api' + url, body)); }
   private fail(e: unknown) {
-    this.error.set(e instanceof HttpErrorResponse ? (e.error?.message || (e.status === 0 ? 'Cannot reach the API. Check that the backend is running on port 8080.' : 'The request failed. Please try again.')) : 'Something went wrong. Please try again.');
+    this.error.set(e instanceof HttpErrorResponse ? (e.error?.message || (e.status === 0 ? 'Cannot reach the API. Check the local server and retry.' : 'The request failed. Please try again.')) : 'Something went wrong. Please try again.');
     if(e instanceof HttpErrorResponse && e.status===401 && this.user()?.authenticated) { this.user.set(null); }
   }
   async initialize() { try { await this.get('/auth/csrf'); const u=await this.get<User>('/auth/me'); this.user.set(u.authenticated?u:null); if(u.authenticated) await this.load(); } catch(e) { this.fail(e); } finally { this.booting.set(false); } }
@@ -61,9 +63,16 @@ export class App {
   async saveRecurring() {
     const error=transferError(this.recurringFrom,this.recurringTo,this.recurringAmount,this.recurringDescription);
     if(error){this.error.set(error);return;}
+    const firstRun=new Date(this.recurringFirst);
+    if(!Number.isFinite(firstRun.getTime())){this.error.set('Choose a valid first run time.');return;}
+    if(!Number.isInteger(this.recurringDays)||this.recurringDays<1||this.recurringDays>365){this.error.set('Choose an interval from 1 to 365 days.');return;}
+    const body={fromAccountId:this.recurringFrom,toAccountId:this.recurringTo,amount:this.recurringAmount,
+      description:this.recurringDescription,intervalDays:this.recurringDays,firstRunAt:firstRun.toISOString()};
+    const fingerprint=JSON.stringify(body);
+    if(this.recurringRequestBody!==fingerprint){this.recurringRequestKey=crypto.randomUUID();this.recurringRequestBody=fingerprint;}
     this.busy.set(true);this.error.set('');
-    try {await this.post('/recurring',{fromAccountId:this.recurringFrom,toAccountId:this.recurringTo,
-      amount:this.recurringAmount,description:this.recurringDescription,intervalDays:this.recurringDays,firstRunAt:new Date(this.recurringFirst).toISOString()});
+    try {await this.post('/recurring',{...body,idempotencyKey:this.recurringRequestKey});
+      this.recurringRequestKey=crypto.randomUUID();this.recurringRequestBody='';this.recurringAmount='';this.recurringDescription='';
       this.notice.set('Simulated schedule created. Every occurrence needs separate approval.');await this.load();}
     catch(e){this.fail(e);}finally{this.busy.set(false);}
   }

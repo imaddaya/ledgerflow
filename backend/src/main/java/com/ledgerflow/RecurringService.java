@@ -13,8 +13,9 @@ public class RecurringService {
     private final RecurringRepository schedules;
     private final TransferService transfers;
     private final AccountRepository accounts;
-    RecurringService(RecurringRepository schedules,TransferService transfers,AccountRepository accounts) {
-        this.schedules=schedules;this.transfers=transfers;this.accounts=accounts;
+    private final UserRepository users;
+    RecurringService(RecurringRepository schedules,TransferService transfers,AccountRepository accounts,UserRepository users) {
+        this.schedules=schedules;this.transfers=transfers;this.accounts=accounts;this.users=users;
     }
     private RecurringView view(RecurringTransfer r) {
         return new RecurringView(r.id,r.fromAccount.id,r.fromAccount.name,r.toAccount.id,r.toAccount.name,
@@ -26,10 +27,24 @@ public class RecurringService {
     @Transactional
     public RecurringView create(CreateRecurring body,String email) {
         if(body.fromAccountId().equals(body.toAccountId())) throw new DomainException(400,"Choose two different merchant accounts");
+        AppUser maker=transfers.actor(email);
+        users.lockById(maker.id).orElseThrow();
+        long amount=Money.minor(body.amount());
+        Instant first=body.firstRunAt().truncatedTo(ChronoUnit.MICROS);
+        var previous=schedules.findByCreatedByIdAndIdempotencyKey(maker.id,body.idempotencyKey());
+        if(previous.isPresent()) {
+            var prior=previous.get();
+            if(!prior.fromAccount.id.equals(body.fromAccountId())||!prior.toAccount.id.equals(body.toAccountId())||
+                prior.amountMinor!=amount||!prior.description.equals(body.description().trim())||
+                prior.intervalDays!=body.intervalDays()||!prior.firstRunAt.equals(first))
+                throw DomainException.conflict("This idempotency key already belongs to a different schedule request");
+            return view(prior);
+        }
+        if(first.isBefore(Instant.now())) throw new DomainException(400,"Choose a future first run time");
         RecurringTransfer r=new RecurringTransfer();
         r.fromAccount=merchant(body.fromAccountId());r.toAccount=merchant(body.toAccountId());
-        r.createdBy=transfers.actor(email);r.amountMinor=Money.minor(body.amount());
-        r.description=body.description().trim();r.intervalDays=body.intervalDays();r.nextRunAt=body.firstRunAt();
+        r.createdBy=maker;r.amountMinor=amount;
+        r.description=body.description().trim();r.intervalDays=body.intervalDays();r.nextRunAt=first;r.firstRunAt=first;r.idempotencyKey=body.idempotencyKey();
         schedules.save(r);transfers.audit(email,"RECURRING_CREATED",r.id,"Simulated; each occurrence requires approval");
         return view(r);
     }

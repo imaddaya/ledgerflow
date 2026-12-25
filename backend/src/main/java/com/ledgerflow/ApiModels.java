@@ -17,7 +17,8 @@ public final class ApiModels {
         @NotNull UUID fromAccountId,@NotNull UUID toAccountId,
         @NotNull @DecimalMin("0.01") @DecimalMax("1000000.00") @Digits(integer=7,fraction=2) BigDecimal amount,
         @NotBlank @Size(max=140) String description,@Min(1) @Max(365) int intervalDays,
-        @NotNull @FutureOrPresent Instant firstRunAt) {}
+        @NotNull Instant firstRunAt,
+        @NotBlank @Pattern(regexp="[A-Za-z0-9_-]{8,80}") String idempotencyKey) {}
     public record RecurringView(UUID id,UUID fromAccountId,String fromAccount,UUID toAccountId,String toAccount,
         long amountMinor,String description,int intervalDays,Instant nextRunAt,String status,String createdBy,
         String approvalPolicy,UUID lastTransferId) {}

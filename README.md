@@ -20,17 +20,18 @@ Start with the [five-minute demo walkthrough](docs/DEMO_WALKTHROUGH.md) and [ver
 - **Reconciliation:** Import CSV statements and review matches and exceptions.
 - **Dashboard:** View merchant balances, posted payment totals, pending requests, and reconciliation summaries.
 - **Audit history:** Review recorded activity and payment history.
+- **Recurring requests:** Schedule simulated transfers, pause/resume/cancel them, and approve each generated occurrence separately.
 
 ## Tech stack
 
 | Area | Technologies |
 | --- | --- |
-| Backend | Java 21, Spring Boot 3.5, Maven |
+| Backend | Java 21 target, Spring Boot 4.0, Maven |
 | Frontend | Angular 22, TypeScript |
 | Data | Spring Data JPA, Hibernate, H2 (local), PostgreSQL (optional) |
 | Security | Spring Security, session authentication, role-based access |
 | Database migrations | Flyway |
-| Testing | JUnit 5, Spring Boot Test, MockMvc, Vitest |
+| Testing | JUnit, Spring Boot Test, MockMvc, Testcontainers, Vitest, Playwright |
 | Tooling | IntelliJ IDEA, Git, GitHub Actions, Docker Compose (optional) |
 
 ## How it works
@@ -60,7 +61,7 @@ A typical transfer follows this flow:
 ### Requirements
 
 - **JDK 21**
-- **Node.js 24** and npm
+- **Node.js 24.15 or newer within Node 24** and npm
 - **IntelliJ IDEA** (recommended, but not required)
 
 The local setup uses H2, so PostgreSQL and Docker are **not** required to run the application.
@@ -149,7 +150,7 @@ npm.cmd test
 npm.cmd run build
 ```
 
-The backend integration suite has **13 passing tests**. GitHub Actions also runs the PostgreSQL Testcontainers profile. With Docker running, use `./mvnw -Ppostgres-tests verify` from `backend/` (`.\mvnw.cmd` on Windows). See [TESTING.md](docs/TESTING.md) for the verified run and check limits.
+The current backend suite includes **17 H2/MockMvc tests and four PostgreSQL Testcontainers tests**. With Docker running, use `./mvnw -Ppostgres-tests verify` from `backend/` (`.\mvnw.cmd` on Windows). The frontend has four validation/time tests. With both applications running, `WEB_URL=http://127.0.0.1:4200 npm run test:browser` checks schedule creation, a lost-response retry, corrected failed requests, scheduled generation and pause/resume/cancel persistence. On PowerShell set `$env:WEB_URL='http://127.0.0.1:4200'` before `npm.cmd run test:browser`. See the [current verification record](docs/VERIFICATION-UPGRADES.md) for results and limits.
 
 ## Project structure
 
@@ -181,10 +182,10 @@ Open **Recurring** to schedule a synthetic transfer every 1–365 days with a fi
 
 Only the schedule maker or an admin can pause, resume or cancel it. Paused occurrences are skipped; Resume schedules the next run one complete interval from resumption. Cancel is permanent. Existing generated pending transfers remain available for approval/rejection. Active schedules catch up missed occurrences in order, one occurrence per schedule per tick, up to 25 schedules per tick.
 
-A row lock serializes execution and the existing maker/request-key uniqueness identifies each scheduled occurrence. Creating the transfer, advancing the schedule and writing its audit event commit in one transaction. Concurrent scheduler instances/retries cannot create the same occurrence twice. Approval, balances and refund rules reuse the existing ledger service.
+A row lock serializes execution and the existing maker/request-key uniqueness identifies each scheduled occurrence. Creating the transfer, advancing the schedule and writing its audit event commit in one transaction. Concurrent scheduler instances/retries cannot create the same occurrence twice. Schedule creation also uses a maker-scoped request key: retrying an unchanged request after a lost response returns the existing schedule, including after its first occurrence. Changing a failed form creates a new request key. Approval, balances and refund rules reuse the existing ledger service.
 
 ![An actual synthetic recurring schedule](docs/screenshots/recurring/active-schedule.png)
 
 [Watch generated-request and schedule controls](docs/screenshots/recurring/schedule-controls.webm)
 
-Flyway migration V2 adds schedules without modifying existing ledger records. API endpoints are `GET/POST /api/recurring` and `POST /api/recurring/{id}/pause`, `/resume`, `/cancel`; existing authentication/CSRF and operator/admin roles apply. See [verification](docs/VERIFICATION-UPGRADES.md).
+Flyway migration V2 adds schedules without modifying existing ledger records. V3 adds creation request keys and the original first-run field; legacy schedules receive their UUID as a key and their current next-run time as the historical fallback. API endpoints are `GET/POST /api/recurring` and `POST /api/recurring/{id}/pause`, `/resume`, `/cancel`; creation requires `idempotencyKey` (8–80 letters, digits, underscores or hyphens). Existing authentication/CSRF and operator/admin roles apply. See [verification](docs/VERIFICATION-UPGRADES.md).

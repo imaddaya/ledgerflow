@@ -19,7 +19,13 @@ jobs:
           cache: maven
       - run: chmod +x mvnw
       - run: ./mvnw -B -ntp -Ppostgres-tests verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ledgerflow-api
+          path: backend/target/ledgerflow-1.0.0.jar
+          retention-days: 1
   frontend:
+    needs: backend
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -34,3 +40,37 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          java-package: jre
+      - uses: actions/download-artifact@v4
+        with:
+          name: ledgerflow-api
+          path: ${{ runner.temp }}/ledgerflow-api
+      - run: npx playwright install --with-deps chromium
+      - name: Start isolated H2 demo and UI
+        run: |
+          java -jar "$RUNNER_TEMP/ledgerflow-api/ledgerflow-1.0.0.jar" --server.address=127.0.0.1 --spring.datasource.url='jdbc:h2:mem:ledgerflow-browser;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1' > "$RUNNER_TEMP/ledgerflow-api.log" 2>&1 &
+          npm start > "$RUNNER_TEMP/ledgerflow-ui.log" 2>&1 &
+          for attempt in {1..90}; do
+            if curl -fsS http://127.0.0.1:8080/actuator/health > /dev/null && curl -fsS http://127.0.0.1:4200 > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/ledgerflow-api.log" "$RUNNER_TEMP/ledgerflow-ui.log"
+          exit 1
+      - name: Verify recurring browser workflows
+        run: npm run test:browser
+        env:
+          WEB_URL: http://127.0.0.1:4200
+          CAPTURE_DIR: ${{ runner.temp }}/ledgerflow-browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ledgerflow-browser-evidence
+          path: |
+            ${{ runner.temp }}/ledgerflow-browser
+            ${{ runner.temp }}/ledgerflow-api.log
+            ${{ runner.temp }}/ledgerflow-ui.log
+          retention-days: 7

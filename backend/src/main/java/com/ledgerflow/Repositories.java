@@ -58,6 +58,7 @@ interface StatementRowRepository extends JpaRepository<StatementRow, UUID> {
 }
 
 interface RecurringRepository extends JpaRepository<RecurringTransfer,UUID> {
+    Optional<RecurringTransfer> findByCreatedByIdAndIdempotencyKey(UUID maker,String key);
     List<RecurringTransfer> findAllByOrderByCreatedAtDesc();
     @Lock(LockModeType.PESSIMISTIC_WRITE) @Query("select r from RecurringTransfer r where r.id=:id")
     Optional<RecurringTransfer> lockById(@Param("id") UUID id);
